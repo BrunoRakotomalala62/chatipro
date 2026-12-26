@@ -10,6 +10,9 @@
  *   stream      (optionnel) "true" -> SSE streaming, sinon JSON
  *   system      (optionnel) prompt système (utilisé avec prompt seul)
  *   temperature (optionnel) 0..2 (défaut 0.7)
+ *   images      (optionnel) 1 à 4 images (data URL ou URL http(s)) — GET : image= répété ; POST : tableau.
+ *               Si présent, la requête est traitée par l'API vision (gpt-5.6-luna) ;
+ *               chati.pro n'accepte pas d'images. Le champ model est alors ignoré.
  *
  * Exemples :
  *   GET  /api/chat?prompt=bonjour
@@ -23,6 +26,7 @@ const {
   callChati,
   applyCors,
 } = require("../lib/chati");
+const { VISION_MODEL, normalizeImages, callVision } = require("../lib/vision");
 
 function sendJson(res, status, obj) {
   res.statusCode = status;
@@ -66,6 +70,11 @@ module.exports = async function handler(req, res) {
   let prompt = params.get("prompt");
   let system = params.get("system");
   let messagesParam = params.get("messages");
+  let modelParam = params.get("model");
+  let uidParam = params.get("uid");
+  let temperatureParam = params.get("temperature");
+  let streamParam = params.get("stream");
+  let imagesParam = params.getAll("image");
 
   if (req.method === "POST") {
     try {
@@ -80,19 +89,33 @@ module.exports = async function handler(req, res) {
         prompt = prompt ?? parsed.prompt ?? parsed.message ?? null;
         system = system ?? parsed.system ?? null;
         messagesParam = messagesParam ?? parsed.messages ?? null;
+        // AJOUT : model / uid / temperature / stream / images lus aussi dans le corps POST
+        modelParam = modelParam ?? parsed.model ?? null;
+        uidParam = uidParam ?? (parsed.uid !== undefined ? String(parsed.uid) : null);
+        temperatureParam = temperatureParam ?? (parsed.temperature !== undefined ? String(parsed.temperature) : null);
+        streamParam = streamParam ?? (parsed.stream !== undefined ? String(parsed.stream) : null);
+        if (parsed.images !== undefined) imagesParam = parsed.images;
+        if (parsed.image !== undefined && (imagesParam === undefined || (Array.isArray(imagesParam) && !imagesParam.length))) imagesParam = parsed.image;
       }
     } catch {
       // ignore malformed JSON body, rely on query params
     }
   }
 
-  const uid = params.get("uid") || "";
-  const modelParam = params.get("model");
-  const stream = parseBool(params.get("stream") || "false");
-  const rawTemp = params.get("temperature");
+  const uid = uidParam || "";
+  const stream = parseBool(streamParam || "false");
+  const rawTemp = temperatureParam;
   const temperature = rawTemp !== null && !Number.isNaN(Number(rawTemp))
     ? Number(rawTemp)
     : undefined;
+
+  // Images (vision) : passent par l'API chat-free-gpt, pas par chati.pro
+  let images = [];
+  try {
+    images = normalizeImages(imagesParam);
+  } catch (err) {
+    return sendJson(res, 400, { error: err.message });
+  }
 
   // Historique complet fourni ? sinon construire depuis prompt/system
   let messages;
@@ -118,6 +141,31 @@ module.exports = async function handler(req, res) {
   }
 
   const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
+
+  if (images.length) {
+    try {
+      const askText = historyMode && lastUserMsg ? String(lastUserMsg.content) : String(prompt || "");
+      const sys = !historyMode && system ? String(system).trim() : "";
+      const promptForVision = sys ? `${sys}\n\n${askText}` : askText;
+      const v = await callVision({ prompt: promptForVision, images, uid });
+      return sendJson(res, 200, {
+        model: v.model,
+        provider: "openai",
+        uid,
+        prompt: askText,
+        history: historyMode ? messages.length : null,
+        reply: v.reply,
+        images_count: images.length,
+        requested_model: modelParam || null,
+        note: "Requête avec image : traitée par l'API vision (chati.pro n'accepte pas les images).",
+        usage: v.tokens,
+        available_models: CHAT_MODELS.map((m) => m.id),
+      });
+    } catch (err) {
+      return sendJson(res, err.status || 502, { error: err.message });
+    }
+  }
+
   const model = resolveModel(modelParam);
 
   try {
