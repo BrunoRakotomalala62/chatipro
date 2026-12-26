@@ -52,7 +52,7 @@ const server = http.createServer(async (req, res) => {
           "/api/chat", "/api/models", "/api/image", "/api/image/edit",
           "/api/aichatpro/models", "/api/aichatpro/image", "/api/aichatpro/image/edit",
         ],
-        example: "/api/chat?prompt=bonjour&model=gemini-3.1-flash-lite&uid=123",
+        example: "/api/chat?prompt=bonjour&model=gpt-6-luna&uid=123",
       }, null, 2));
     }
     res.statusCode = 404;

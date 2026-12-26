@@ -1,15 +1,12 @@
 #!/bin/bash
 MODELS=(
+  "gpt-6-luna"
   "gemini-3.1-flash-lite"
-  "openai/gpt-5.4-nano"
-  "anthropic/claude-3-haiku"
-  "deepseek/deepseek-v4-flash"
-  "qwen/qwen3.5-flash-02-23"
-  "nvidia/nemotron-3-super-120b-a12b"
-  "z-ai/glm-4.7-flash"
-  "minimax/minimax-m2.7"
+  "anthropic/claude-haiku-5.5"
+  "deepseek/deepseek-v4.1-flash"
+  "qwen/qwen3.7-flash"
+  "meta-llama/llama-4-scout"
   "mistralai/mistral-small-2603"
-  "meta-llama/llama-4-maverick"
 )
 for m in "${MODELS[@]}"; do
   echo "===== MODEL: $m ====="

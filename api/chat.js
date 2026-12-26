@@ -1,11 +1,11 @@
 /**
- * GET/POST /api/chat — Chat texte (10 modèles), multi-tours possible
+ * GET/POST /api/chat — Chat texte (7 modèles), multi-tours possible
  *
  * Paramètres (GET query / POST JSON) :
  *   prompt      message de l'utilisateur (requis si messages absent)
  *   messages    (optionnel) historique complet : tableau JSON de {role, content}
  *               (ex. [{"role":"system","content":"..."},{"role":"user","content":"..."}])
- *   model       (optionnel) id, nom ou alias (défaut : gemini-3.1-flash-lite)
+ *   model       (optionnel) id, nom ou alias (défaut : gpt-6-luna)
  *   uid         (optionnel) identifiant appelant, échoé dans la réponse
  *   stream      (optionnel) "true" -> SSE streaming, sinon JSON
  *   system      (optionnel) prompt système (utilisé avec prompt seul)
@@ -111,7 +111,7 @@ module.exports = async function handler(req, res) {
     if (!prompt || !String(prompt).trim()) {
       return sendJson(res, 400, {
         error: "Le paramètre 'prompt' est requis (ou fournissez 'messages').",
-        usage: "/api/chat?prompt=bonjour&model=gemini-3.1-flash-lite&uid=123",
+        usage: "/api/chat?prompt=bonjour&model=gpt-6-luna&uid=123",
       });
     }
     messages = normalizeMessages(prompt, system);

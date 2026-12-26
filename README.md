@@ -5,13 +5,13 @@ des endpoints internes du site (`/v1/chat/completions`, `/v1/images/generations`
 prêt pour **Vercel**.
 
 Le site fonctionne sans clé API : cette API le relaie donc tel quel, avec les
-10 modèles disponibles dans l'interface et la génération/édition d'images.
+7 modèles disponibles dans l'interface et la génération/édition d'images.
 
 ## Endpoints
 
 | Méthode | Route | Description |
 |---|---|---|
-| GET/POST | `/api/chat` | Chat texte (10 modèles) |
+| GET/POST | `/api/chat` | Chat texte (7 modèles) |
 | GET | `/api/models` | Liste des modèles disponibles |
 | GET/POST | `/api/image` | Génération d'image à partir d'un prompt |
 | GET/POST | `/api/image/edit` | Image-to-image (modification à partir d'une image) |
@@ -28,7 +28,7 @@ Le site fonctionne sans clé API : cette API le relaie donc tel quel, avec les
 ## 💬 Chat
 
 ```
-GET /api/chat?prompt=bonjour&model=gemini-3.1-flash-lite&uid=123
+GET /api/chat?prompt=bonjour&model=gpt-6-luna&uid=123
 ```
 
 ### Paramètres
@@ -36,7 +36,7 @@ GET /api/chat?prompt=bonjour&model=gemini-3.1-flash-lite&uid=123
 | Paramètre | Obligatoire | Description |
 |---|---|---|
 | `prompt` | ✅ | Le message de l'utilisateur |
-| `model` | ❌ | Modèle (id, nom affiché, numéro ou alias). Défaut : `gemini-3.1-flash-lite` |
+| `model` | ❌ | Modèle (id, nom affiché, numéro ou alias). Défaut : `gpt-6-luna` |
 | `uid` | ❌ | Identifiant du client (échoé dans la réponse) |
 | `stream` | ❌ | `true` pour du streaming SSE, sinon JSON |
 | `system` | ❌ | Prompt système optionnel |
@@ -159,20 +159,17 @@ du site et le comportement des endpoints peut changer à tout moment.*
 
 ## Modèles disponibles
 
-`GET /api/models` renvoie la liste complète. Résumé :
+`GET /api/models` renvoie la liste complète (source : `https://chati.pro/v1/models`, vérifiée le 2026-12-26). Résumé :
 
 | id | Nom | Alias |
 |---|---|---|
-| `gemini-3.1-flash-lite` | Gemini 3.5 Flash | `gemini` |
-| `openai/gpt-5.4-nano` | GPT-5.4 Nano | `gpt`, `openai` |
-| `anthropic/claude-3-haiku` | Claude 3 Haiku | `claude`, `anthropic` |
-| `deepseek/deepseek-v4-flash` | DeepSeek V4 Flash | `deepseek` |
-| `qwen/qwen3.5-flash-02-23` | Qwen 3.5 Flash | `qwen` |
-| `nvidia/nemotron-3-super-120b-a12b` | Nemotron 3 Super | `nvidia`, `nemotron` |
-| `z-ai/glm-4.7-flash` | GLM-4.7 Flash | `glm`, `zhipu` |
-| `minimax/minimax-m2.7` | MiniMax M2.7 | `minimax` |
-| `mistralai/mistral-small-2603` | Mistral Small | `mistral` |
-| `meta-llama/llama-4-maverick` | Llama 4 Maverick | `llama`, `meta` |
+| `gpt-6-luna` (défaut) | GPT-6 Luna | `gpt`, `gpt-6`, `luna` |
+| `gemini-3.1-flash-lite` | Gemini 3.1 Flash-Lite | `gemini`, `flash` |
+| `anthropic/claude-haiku-5.5` | Claude Haiku 5.5 | `claude`, `anthropic`, `haiku` |
+| `deepseek/deepseek-v4.1-flash` | DeepSeek V4.1 Flash | `deepseek`, `v4.1` |
+| `qwen/qwen3.7-flash` | Qwen 3.7 Flash | `qwen`, `qwen3.7` |
+| `meta-llama/llama-4-scout` | Llama 4 Scout | `llama`, `meta`, `scout` |
+| `mistralai/mistral-small-2603` | Mistral Small | `mistral`, `small` |
 
 ---
 
