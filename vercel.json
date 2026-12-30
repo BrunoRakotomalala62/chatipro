@@ -11,7 +11,10 @@
     { "src": "/api/image/edit", "dest": "/api/image-edit.js" },
     { "src": "/api/aichatpro/models", "dest": "/api/aichatpro/models.js" },
     { "src": "/api/aichatpro/image/edit", "dest": "/api/aichatpro/image-edit.js" },
-    { "src": "/api/aichatpro/image", "dest": "/api/aichatpro/image.js" }
+    { "src": "/api/aichatpro/image", "dest": "/api/aichatpro/image.js" },
+    { "src": "/api/picyep/image", "dest": "/api/picyep/image.js" },
+    { "src": "/api/picyep/image/edit", "dest": "/api/picyep/image-edit.js" },
+    { "src": "/api/picyep/status", "dest": "/api/picyep/status.js" }
   ],
   "headers": [
     {

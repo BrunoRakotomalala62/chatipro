@@ -18,10 +18,14 @@ Le site fonctionne sans clé API : cette API le relaie donc tel quel, avec les
 | GET | `/api/aichatpro/models` | Catalogue de modèles **scrapé** depuis ai-chatpro.com |
 | GET/POST | `/api/aichatpro/image` | Image create/edit via ai-chatpro.com |
 | GET/POST | `/api/aichatpro/image/edit` | Image-to-image via ai-chatpro.com |
+| GET/POST | `/api/picyep/image` | Génération / modification d'image via picyep.com (anonyme) |
+| GET/POST | `/api/picyep/image/edit` | Modification image (image-to-image) via picyep.com |
+| GET | `/api/picyep/status` | État du pool d'identités PicYep (rotation/quota) |
 
-> ⚠️ **Deux backends distincts.** Les routes `/api/*` (sans préfixe) parlent à **chati.pro**.
-> Les routes `/api/aichatpro/*` parlent à **ai-chatpro.com** — un module indépendant qui
-> n'altère aucune logique existante.
+> ⚠️ **Trois backends distincts.** Les routes `/api/*` (sans préfixe) parlent à **chati.pro**.
+> Les routes `/api/aichatpro/*` parlent à **ai-chatpro.com**.
+> Les routes `/api/picyep/*` parlent à **picyep.com** — deux modules indépendants
+> (ai-chatpro.com + picyep.com) qui n'altèrent aucune logique existante.
 
 ---
 
@@ -154,6 +158,101 @@ L'édition = la même route `message/image` avec `edit:true` et l'image téléve
 
 *Projet éducatif non officiel — l'usage programmatique peut être contraire aux CGU
 du site et le comportement des endpoints peut changer à tout moment.*
+
+---
+
+## 🖼️ picyep.com — modification d'image anonyme + rotation de quota
+
+Module indépendant ajouté sans toucher à la logique existante (chati.pro / ai-chatpro.com).
+PicYep n'a pas d'API officielle : ce module reproduit le **flux visiteur (anonyme)**
+du site (obtenu par analyse du code client + capture du trafic réseau).
+
+**Protocole** (4 étapes, sans compte) :
+
+1. `POST /api/guest/generate` (JSON) → `{ token, status, dailyUsed, dailyLimit }`
+   (corps : `prompt`, `images` = data URL base64 des références, `aspectRatio`, `resolution`)
+2. `GET /api/guest/status/{token}` → polling → `{ status, previewUrl }`
+3. `GET /api/guest/image/{token}?preview=1` → image générée (WebP 512 px)
+
+La sortie gratuite est une **prévisualisation 512 px**. Les références sont
+transmises en **data URL base64** (pas d'endpoint d'upload : `/api/image/reference-stage`
+demande une authentification).
+
+### Technique de rotation (pour dépasser 5 modifications/jour)
+
+Le quota visiteur est lié à la **session/cookie** (chaque session recommence à
+`dailyUsed=1`). Le connecteur gère un **pool d'identités** (proxy + session
+propre) et **tourne automatiquement** :
+- quand le **quota local** (`daily_limit`) est atteint,
+- quand le serveur signale un quota épuisé (`authentication_required`,
+  `preview_unavailable`, `GUEST_INSUFFICIENT_CREDITS`).
+
+À chaque rotation, la **session est renouvelée** (nouveau cookie) → nouveau
+quota de 5. Avec **N identités**, le quota théorique = **N × 5 par jour**.
+
+### Utilisation
+
+```bash
+# Modification d'image (édition)
+curl "http://localhost:3000/api/picyep/image/edit?prompt=changer%20le%20fond%20en%20plage&image=https://exemple.com/photo.jpg"
+
+# Création texte→image
+curl "http://localhost:3000/api/picyep/image?prompt=un%20chat%20roux,%20photorealistique"
+
+# État du pool de rotation
+curl "http://localhost:3000/api/picyep/status"
+```
+
+**POST** (image en data URL, plus propre pour les grosses images) :
+```bash
+curl -X POST http://localhost:3000/api/picyep/image/edit \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"changer le fond en plage","image":"data:image/jpeg;base64,..."}'
+```
+
+### Paramètres
+
+| Paramètre | Défaut | Description |
+|---|---|---|
+| `prompt` | — | **Requis.** Consigne de modification/génération. |
+| `image` | — | Référence (édition) : data URL, URL http(s) ou base64. |
+| `mime_type` | auto | Type MIME de la référence. |
+| `aspect_ratio` | `1:1` | `1:1`, `4:5`, `9:16`, `3:4`, `16:9`, … |
+| `resolution` | `0.5K` | `0.5K` (gratuit) ou `1K`. |
+| `fast_mode` | `false` | booléen. |
+| `poll_timeout` | `600000` | délai max de polling (ms). |
+| `url_only` | `false` | si `true`, renvoie seulement l'URL (pas le base64). |
+
+### Variables d'environnement (rotation)
+
+| Var | Description |
+|---|---|
+| `PICYYEP_BASE_URL` | URL de base (défaut `https://picyep.com`). |
+| `PICYYEP_PROXIES` | Proxies résidentiels, virgule-séparés → pool d'identités. |
+| `PICYYEP_COOKIES` | Cookies de sessions, virgule-séparés (multi-comptes). |
+| `PICYYEP_DAILY_LIMIT` | Quota local par identité (défaut `5`). |
+| `PICYYEP_USER_AGENT` | User-Agent. |
+
+Exemple avec rotation sur 3 proxies :
+```bash
+PICYYEP_PROXIES="http://u:p@proxy1:port,http://u:p@proxy2:port,http://u:p@proxy3:port" \
+PICYYEP_DAILY_LIMIT=5 node server.js
+```
+
+### Fichiers ajoutés
+
+| Fichier | Rôle |
+|---|---|
+| `lib/picyep.js` | Connecteur core : session, identités, rotation, flux visiteur. |
+| `lib/picyep-http.js` | Factory de handlers HTTP (réutilise `applyCors`/`resolveImageInput` de `lib/chati.js` sans les altérer). |
+| `api/picyep/image.js` | Route `/api/picyep/image` (create/auto). |
+| `api/picyep/image-edit.js` | Route `/api/picyep/image/edit` (édition). |
+| `api/picyep/status.js` | Route `/api/picyep/status` (état du pool). |
+
+> Le support de proxy est réel (tunnel CONNECT via `http`/`https`, zéro dépendance).
+> Préférez des **proxies résidentiels** : PicYep peut refuser l'éligibilité
+> visiteur depuis une IP de serveur/datacenter. Le quota est par session/cookie,
+> donc la rotation fonctionne même sur une IP unique (sessions distinctes).
 
 ---
 
